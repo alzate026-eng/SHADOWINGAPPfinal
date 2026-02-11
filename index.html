@@ -1,0 +1,591 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI Language Lab: Transform & Shadow</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <!-- FontAwesome for robust icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    
+    <style>
+        body { font-family: 'Inter', sans-serif; }
+        .highlight-new { background-color: #e0f2fe; border-bottom: 2px solid #0ea5e9; }
+        .fade-in { animation: fadeIn 0.5s ease-out; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+        
+        /* Custom scrollbar */
+        ::-webkit-scrollbar { width: 6px; }
+        ::-webkit-scrollbar-track { background: transparent; }
+        ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 3px; }
+        ::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+
+        /* Loader */
+        .loader {
+            border: 3px solid #f3f3f3;
+            border-radius: 50%;
+            border-top: 3px solid #3b82f6;
+            width: 24px;
+            height: 24px;
+            animation: spin 1s linear infinite;
+        }
+        @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+        
+        .tab-active { border-bottom: 2px solid #2563eb; color: #2563eb; font-weight: 600; }
+        .tab-inactive { border-bottom: 2px solid transparent; color: #64748b; }
+        .tab-inactive:hover { color: #334155; }
+    </style>
+</head>
+<body class="bg-slate-50 text-slate-800 min-h-screen flex flex-col items-center p-4 md:p-8">
+
+    <!-- Header -->
+    <header class="mb-6 text-center w-full max-w-2xl">
+        <div class="flex items-center justify-center gap-2 mb-1">
+            <i class="fa-solid fa-graduation-cap text-2xl text-blue-600"></i>
+            <h1 class="text-2xl font-bold text-slate-900 tracking-tight">AI Language Lab</h1>
+        </div>
+        <p class="text-slate-500 text-sm">Transform any text into a speaking lesson</p>
+    </header>
+
+    <!-- Main Container -->
+    <div class="bg-white w-full max-w-3xl rounded-2xl shadow-xl border border-slate-100 overflow-hidden flex flex-col relative min-h-[600px] max-h-[85vh]">
+        
+        <!-- Navigation Tabs -->
+        <div class="flex border-b border-slate-200 bg-white z-20">
+            <button onclick="switchMode('shadowing')" id="tab-shadowing" class="flex-1 py-4 text-sm transition-colors text-center tab-active">
+                <i class="fa-solid fa-layer-group mr-2"></i>Shadowing
+            </button>
+            <button onclick="switchMode('vocab')" id="tab-vocab" class="flex-1 py-4 text-sm transition-colors text-center tab-inactive">
+                <i class="fa-solid fa-book-open mr-2"></i>Vocabulary
+            </button>
+        </div>
+
+        <!-- SHARED: Level Controls (Sticky Top) -->
+        <div class="bg-slate-50 border-b border-slate-200 p-3 flex justify-between items-center z-10 shadow-sm">
+            <div class="flex items-center space-x-3">
+                <button onclick="changeLevel(-1)" id="btn-global-prev" class="p-2 w-8 h-8 flex items-center justify-center rounded-full hover:bg-white border border-transparent hover:border-slate-200 text-slate-500 disabled:opacity-30 disabled:cursor-not-allowed transition-all">
+                    <i class="fa-solid fa-chevron-left"></i>
+                </button>
+                <div class="flex flex-col items-center w-24">
+                    <span class="text-[10px] uppercase font-bold text-slate-400 tracking-wider">Level</span>
+                    <span id="global-level-indicator" class="text-xl font-bold text-slate-700 leading-none">1</span>
+                </div>
+                <button onclick="changeLevel(1)" id="btn-global-next" class="p-2 w-8 h-8 flex items-center justify-center rounded-full hover:bg-white border border-transparent hover:border-slate-200 text-slate-500 disabled:opacity-30 disabled:cursor-not-allowed transition-all">
+                    <i class="fa-solid fa-chevron-right"></i>
+                </button>
+            </div>
+            
+            <div class="flex items-center gap-3">
+                 <!-- Speed Control -->
+                 <div class="flex bg-white rounded-lg border border-slate-200 p-1">
+                    <button onclick="setSpeed(0.75)" id="speed-slow" class="px-2 py-1 text-xs font-medium rounded text-slate-500 hover:bg-slate-100 transition-colors">0.75x</button>
+                    <button onclick="setSpeed(1.0)" id="speed-normal" class="px-2 py-1 text-xs font-medium rounded bg-blue-100 text-blue-700 transition-colors">1.0x</button>
+                </div>
+                <button onclick="openSetupModal()" class="text-xs text-blue-600 hover:text-blue-800 font-medium px-3 py-1 bg-blue-50 rounded-full hover:bg-blue-100 transition-colors flex items-center gap-1">
+                    <i class="fa-solid fa-plus"></i> New Text
+                </button>
+            </div>
+        </div>
+
+        <!-- CONTENT AREA -->
+        <div class="flex-grow relative overflow-hidden">
+            
+            <!-- MODE 1: SHADOWING -->
+            <div id="view-shadowing" class="absolute inset-0 flex flex-col fade-in">
+                <div id="display-area" class="flex-grow p-8 overflow-y-auto text-lg leading-8 text-slate-600">
+                    <!-- Text injected here -->
+                </div>
+                
+                <!-- Audio Controls -->
+                <div class="bg-white p-6 border-t border-slate-100 flex flex-col items-center z-20 shadow-[0_-4px_6px_-1px_rgba(0,0,0,0.05)]">
+                    <div id="status-bar" class="h-1 bg-slate-100 w-full rounded mb-4 overflow-hidden">
+                         <div id="progress-bar" class="h-full bg-blue-500 w-0 transition-all duration-300"></div>
+                    </div>
+                    
+                    <button onclick="playCurrentLevel()" id="btn-play-shadow" class="w-16 h-16 rounded-full bg-blue-600 hover:bg-blue-500 text-white shadow-lg shadow-blue-200 flex items-center justify-center transition-transform active:scale-95 disabled:bg-slate-300 disabled:shadow-none group">
+                        <i id="icon-play" class="fa-solid fa-play text-2xl ml-1 group-hover:scale-110 transition-transform"></i>
+                        <div id="icon-loading" class="loader hidden"></div>
+                    </button>
+                    <p class="mt-3 text-xs text-slate-400 font-medium tracking-wide">LISTEN & REPEAT</p>
+                    
+                     <label class="mt-4 flex items-center gap-2 cursor-pointer text-xs text-slate-500 select-none hover:text-blue-600 transition-colors">
+                        <input type="checkbox" id="play-cumulative" checked class="rounded text-blue-600 focus:ring-blue-500 border-gray-300 accent-blue-600">
+                        Play full history (Cumulative)
+                    </label>
+                </div>
+            </div>
+
+            <!-- MODE 2: DEEP DIVE (Vocab Only) -->
+            <div id="view-vocab" class="absolute inset-0 hidden flex-col bg-slate-50 overflow-y-auto">
+                
+                <!-- Loading State for AI Analysis -->
+                <div id="vocab-loading" class="hidden flex-col items-center justify-center h-full p-8 text-center">
+                    <div class="loader mb-4" style="width: 40px; height: 40px; border-width: 4px;"></div>
+                    <h3 class="text-slate-700 font-semibold">Analyzing Vocabulary...</h3>
+                    <p class="text-slate-500 text-sm mt-2 max-w-xs mx-auto">Extracting terms based on your chosen tone (<span id="vocab-tone-label" class="capitalize">Standard</span>).</p>
+                </div>
+
+                <!-- Empty State -->
+                <div id="vocab-empty" class="hidden flex-col items-center justify-center h-full p-8 text-center">
+                    <div class="w-16 h-16 bg-white rounded-full flex items-center justify-center shadow-sm mb-4">
+                        <i class="fa-solid fa-magnifying-glass-plus text-2xl text-indigo-500"></i>
+                    </div>
+                    <h3 class="text-slate-800 font-semibold mb-1">Vocabulary Scanner</h3>
+                    <p class="text-slate-500 text-sm mb-6 max-w-xs mx-auto">Analyze this sentence to find key terms, definitions, and Spanish context.</p>
+                    <button onclick="generateDeepDive()" class="bg-indigo-600 text-white px-6 py-2.5 rounded-full hover:bg-indigo-700 transition-colors shadow-lg shadow-indigo-200 text-sm font-medium flex items-center gap-2">
+                        <i class="fa-solid fa-bolt"></i> Analyze Level <span id="analyze-level-num">1</span>
+                    </button>
+                </div>
+
+                <!-- Content State -->
+                <div id="vocab-content" class="hidden p-6 space-y-8 pb-24 fade-in">
+                    
+                    <!-- Section 1: The Sentence -->
+                    <div class="bg-white p-5 rounded-xl border border-indigo-100 shadow-sm relative overflow-hidden">
+                        <div class="absolute top-0 left-0 w-1 h-full bg-indigo-500"></div>
+                        <h4 class="text-xs font-bold text-indigo-500 uppercase tracking-wider mb-2">Current Context</h4>
+                        <p id="vocab-target-sentence" class="text-lg text-slate-800 font-medium"></p>
+                        <button onclick="playSimpleAudio(currentSentenceText())" class="mt-4 flex items-center gap-2 text-xs font-semibold text-slate-500 hover:text-indigo-600 transition-colors bg-slate-50 px-3 py-1.5 rounded-lg border border-slate-100 hover:border-indigo-100">
+                            <i class="fa-solid fa-volume-high"></i> Listen
+                        </button>
+                    </div>
+
+                    <!-- Section 2: Key Vocabulary -->
+                    <div>
+                        <h3 class="text-sm font-bold text-slate-700 mb-3 flex items-center gap-2">
+                            <i class="fa-solid fa-list-ul text-yellow-500"></i> Key Terms
+                        </h3>
+                        <div id="vocab-list" class="grid gap-3">
+                            <!-- Vocab cards injected here -->
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- SETUP MODAL (Initial Screen) -->
+        <div id="setup-modal" class="absolute inset-0 bg-white z-50 flex flex-col p-6 fade-in overflow-y-auto">
+            <div class="max-w-xl mx-auto w-full mt-4">
+                <div class="flex items-center gap-3 mb-6">
+                    <div class="w-10 h-10 bg-blue-600 rounded-lg flex items-center justify-center text-white">
+                        <i class="fa-solid fa-wand-magic-sparkles text-lg"></i>
+                    </div>
+                    <div>
+                        <h2 class="text-xl font-bold text-slate-900">Create Learning Session</h2>
+                        <p class="text-sm text-slate-500">Paste your text and choose a style.</p>
+                    </div>
+                </div>
+
+                <div class="space-y-6">
+                    <!-- Text Input -->
+                    <div>
+                        <label class="block text-sm font-medium text-slate-700 mb-2">1. Your Source Material</label>
+                        <textarea id="raw-input-text" class="w-full h-40 p-4 border border-slate-300 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none text-sm resize-none shadow-sm" placeholder="Paste your CV, an article, a book excerpt, or any text here..."></textarea>
+                        <p class="text-xs text-slate-400 mt-1 text-right">Ideal length: 1-3 paragraphs.</p>
+                    </div>
+
+                    <!-- Tone Selection -->
+                    <div>
+                        <label class="block text-sm font-medium text-slate-700 mb-3">2. Transform Tone & Audio</label>
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                            <!-- Option A: Business -->
+                            <label class="relative border-2 border-slate-200 rounded-xl p-4 cursor-pointer hover:border-blue-300 transition-all has-[:checked]:border-blue-600 has-[:checked]:bg-blue-50">
+                                <input type="radio" name="tone-select" value="business" checked class="absolute opacity-0">
+                                <div class="flex items-center gap-3 mb-2">
+                                    <div class="bg-slate-100 p-2 rounded-full text-slate-600"><i class="fa-solid fa-briefcase"></i></div>
+                                    <span class="font-bold text-slate-800">Professional</span>
+                                </div>
+                                <p class="text-xs text-slate-500 leading-relaxed">Formal, authoritative, interview-ready English. Voice: <strong>Deep & Professional</strong>.</p>
+                            </label>
+
+                            <!-- Option B: Casual -->
+                            <label class="relative border-2 border-slate-200 rounded-xl p-4 cursor-pointer hover:border-blue-300 transition-all has-[:checked]:border-blue-600 has-[:checked]:bg-blue-50">
+                                <input type="radio" name="tone-select" value="casual" class="absolute opacity-0">
+                                <div class="flex items-center gap-3 mb-2">
+                                    <div class="bg-slate-100 p-2 rounded-full text-slate-600"><i class="fa-solid fa-mug-hot"></i></div>
+                                    <span class="font-bold text-slate-800">Conversational</span>
+                                </div>
+                                <p class="text-xs text-slate-500 leading-relaxed">Natural, friendly, everyday English. Voice: <strong>Energetic & Approachable</strong>.</p>
+                            </label>
+                        </div>
+                    </div>
+
+                    <!-- Action -->
+                    <button onclick="processAndStart()" id="btn-start-session" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-4 rounded-xl shadow-lg shadow-blue-200 transition-all flex items-center justify-center gap-2">
+                        <span>Generate Learning System</span>
+                        <i class="fa-solid fa-arrow-right"></i>
+                    </button>
+
+                    <!-- Feedback Area -->
+                    <div id="setup-loading" class="hidden text-center py-4">
+                        <div class="loader mx-auto mb-2"></div>
+                        <p class="text-sm text-slate-600 animate-pulse">Transforming text with AI...</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+    </div>
+
+    <!-- Toast Notification -->
+    <div id="toast" class="fixed bottom-8 left-1/2 transform -translate-x-1/2 bg-slate-800 text-white px-6 py-3 rounded-full shadow-2xl text-sm font-medium opacity-0 transition-opacity pointer-events-none z-50 flex items-center gap-2">
+        <i class="fa-solid fa-info-circle"></i> <span id="toast-msg">Notification</span>
+    </div>
+
+    <script>
+        // --- CONFIG & STATE ---
+        const apiKey = "AIzaSyABoDcztjf-v39zHS-YPGqvq4Val_6Nc_Y"; // Injected by environment
+        let sentences = [];
+        let currentLevel = 0; 
+        let currentMode = 'shadowing'; 
+        let playbackSpeed = 1.0;
+        let isPlaying = false;
+        let currentTone = 'business'; // 'business' or 'casual'
+        
+        // Cache for deep dive data
+        const deepDiveCache = {}; 
+
+        // --- INIT ---
+        document.addEventListener('DOMContentLoaded', () => {
+            // Setup modal is open by default via HTML
+            // We can preload a sample text if empty
+             document.getElementById('raw-input-text').value = "I have been working as a project manager for 5 years. I like to solve problems and I am good at talking to people. I want a new job where I can grow.";
+        });
+
+        // --- SETUP WIZARD LOGIC ---
+        function openSetupModal() {
+            document.getElementById('setup-modal').classList.remove('hidden');
+            document.getElementById('setup-modal').classList.add('flex');
+        }
+
+        async function processAndStart() {
+            const rawText = document.getElementById('raw-input-text').value.trim();
+            if (!rawText) {
+                showToast("Please enter some text first.");
+                return;
+            }
+
+            const toneInputs = document.getElementsByName('tone-select');
+            for (const input of toneInputs) {
+                if (input.checked) currentTone = input.value;
+            }
+
+            // UI State
+            const btn = document.getElementById('btn-start-session');
+            const loader = document.getElementById('setup-loading');
+            btn.classList.add('hidden');
+            loader.classList.remove('hidden');
+
+            try {
+                // Step 1: Call Gemini to rewrite/transform text
+                await transformText(rawText, currentTone);
+                
+                // Step 2: Reset App State
+                currentLevel = 0;
+                for (const key in deepDiveCache) delete deepDiveCache[key]; // Clear cache
+                document.getElementById('vocab-tone-label').textContent = currentTone;
+                
+                // Step 3: Update UI
+                updateUI();
+                
+                // Close modal
+                document.getElementById('setup-modal').classList.add('hidden');
+                document.getElementById('setup-modal').classList.remove('flex');
+                
+                showToast(`System generated in ${currentTone} mode!`);
+
+            } catch (error) {
+                console.error(error);
+                showToast("Transformation failed. Try again.");
+            } finally {
+                btn.classList.remove('hidden');
+                loader.classList.add('hidden');
+            }
+        }
+
+        async function transformText(text, tone) {
+            const toneInstruction = tone === 'business' 
+                ? "Rewrite this into professional, executive-level English suitable for a job interview. Use strong action verbs." 
+                : "Rewrite this into natural, conversational, fluent English suitable for a coffee chat. Use idioms/phrasal verbs where appropriate.";
+
+            const prompt = `
+            ${toneInstruction}
+            Input Text: "${text}"
+            
+            IMPORTANT: Output ONLY the rewritten text. 
+            Do not include "Here is the rewritten text" or markdown. 
+            Make sure the text flows well as a paragraph but has clear punctuation (periods/question marks) so I can split it later.
+            `;
+
+            const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-09-2025:generateContent?key=${apiKey}`;
+            
+            const response = await fetch(url, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                    contents: [{ parts: [{ text: prompt }] }]
+                })
+            });
+
+            if (!response.ok) throw new Error("API Error");
+
+            const data = await response.json();
+            const transformedText = data.candidates[0].content.parts[0].text;
+            
+            // Process sentences
+            const segments = transformedText.match( /[^\.!\?]+[\.!\?]+/g );
+            if (segments) {
+                sentences = segments.map(s => s.trim());
+            } else {
+                sentences = [transformedText.trim()];
+            }
+        }
+
+        // --- CORE NAVIGATION ---
+        function switchMode(mode) {
+            currentMode = mode;
+            
+            // UI Toggle
+            document.getElementById('tab-shadowing').className = mode === 'shadowing' ? 'flex-1 py-4 text-sm transition-colors text-center tab-active' : 'flex-1 py-4 text-sm transition-colors text-center tab-inactive';
+            document.getElementById('tab-vocab').className = mode === 'vocab' ? 'flex-1 py-4 text-sm transition-colors text-center tab-active' : 'flex-1 py-4 text-sm transition-colors text-center tab-inactive';
+            
+            document.getElementById('view-shadowing').classList.toggle('hidden', mode !== 'shadowing');
+            document.getElementById('view-vocab').classList.toggle('hidden', mode !== 'vocab');
+            document.getElementById('view-vocab').classList.toggle('flex', mode === 'vocab');
+
+            if (mode === 'vocab') checkVocabState();
+        }
+
+        function changeLevel(delta) {
+            const newLevel = currentLevel + delta;
+            if (newLevel >= 0 && newLevel < sentences.length) {
+                currentLevel = newLevel;
+                updateUI();
+                if (currentMode === 'vocab') checkVocabState();
+            }
+        }
+
+        function updateUI() {
+            document.getElementById('global-level-indicator').textContent = currentLevel + 1;
+            document.getElementById('btn-global-prev').disabled = currentLevel === 0;
+            document.getElementById('btn-global-next').disabled = currentLevel === sentences.length - 1;
+            document.getElementById('analyze-level-num').textContent = currentLevel + 1;
+
+            const displayArea = document.getElementById('display-area');
+            displayArea.innerHTML = '';
+            
+            for (let i = 0; i <= currentLevel; i++) {
+                const span = document.createElement('span');
+                span.textContent = sentences[i] + " ";
+                if (i === currentLevel) {
+                    span.className = "text-slate-800 font-semibold highlight-new fade-in px-1 rounded block mt-2 mb-2 py-1 leading-relaxed";
+                } else {
+                    span.className = "text-slate-400 transition-colors duration-500 block mb-1";
+                }
+                displayArea.appendChild(span);
+            }
+            setTimeout(() => { displayArea.scrollTop = displayArea.scrollHeight; }, 50);
+        }
+
+        // --- AUDIO ENGINE ---
+        function setSpeed(rate) {
+            playbackSpeed = rate;
+            document.getElementById('speed-slow').className = rate === 0.75 ? "px-2 py-1 text-xs font-medium rounded bg-blue-100 text-blue-700 transition-colors" : "px-2 py-1 text-xs font-medium rounded text-slate-500 hover:bg-slate-100 transition-colors";
+            document.getElementById('speed-normal').className = rate === 1.0 ? "px-2 py-1 text-xs font-medium rounded bg-blue-100 text-blue-700 transition-colors" : "px-2 py-1 text-xs font-medium rounded text-slate-500 hover:bg-slate-100 transition-colors";
+            showToast(`Playback speed: ${rate}x`);
+        }
+
+        async function playCurrentLevel() {
+            if (isPlaying) return;
+            const btn = document.getElementById('btn-play-shadow');
+            const icon = document.getElementById('icon-play');
+            const loader = document.getElementById('icon-loading');
+            const bar = document.getElementById('progress-bar');
+            
+            isPlaying = true;
+            btn.disabled = true;
+            icon.classList.add('hidden');
+            loader.classList.remove('hidden');
+            bar.style.width = '0%';
+
+            try {
+                const cumulative = document.getElementById('play-cumulative').checked;
+                let text = cumulative ? sentences.slice(0, currentLevel + 1).join(" ") : sentences[currentLevel];
+                await generateAndPlayAudio(text);
+            } catch (e) {
+                console.error(e);
+                showToast("Audio error. Check connection.");
+            } finally {
+                isPlaying = false;
+                btn.disabled = false;
+                icon.classList.remove('hidden');
+                loader.classList.add('hidden');
+                setTimeout(() => bar.style.width = '0%', 500);
+            }
+        }
+
+        async function playSimpleAudio(text) {
+            if(isPlaying) return;
+            showToast("Loading audio...");
+            try {
+                await generateAndPlayAudio(text);
+            } catch(e) { showToast("Audio error"); }
+        }
+
+        async function generateAndPlayAudio(text) {
+            // Select Voice based on Tone
+            // Business -> Puck (British/Neutral Professional) or Fenrir
+            // Casual -> Kore (Friendly) or Aoede
+            const voiceName = currentTone === 'business' ? "Puck" : "Kore";
+
+            const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-tts:generateContent?key=${apiKey}`;
+            const payload = {
+                contents: [{ parts: [{ text: text }] }],
+                generationConfig: {
+                    responseModalities: ["AUDIO"],
+                    speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: voiceName } } }
+                }
+            };
+
+            const response = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) });
+            const data = await response.json();
+            
+            if (!data.candidates || !data.candidates[0].content) throw new Error("API Error");
+
+            const base64Audio = data.candidates[0].content.parts[0].inlineData.data;
+            const binaryString = window.atob(base64Audio);
+            const bytes = new Uint8Array(binaryString.length);
+            for (let i = 0; i < binaryString.length; i++) bytes[i] = binaryString.charCodeAt(i);
+            
+            const wavBytes = pcmToWav(bytes, 24000); // 24khz is standard for this model
+            const blob = new Blob([wavBytes], { type: 'audio/wav' });
+            const audioUrl = URL.createObjectURL(blob);
+            
+            const audio = new Audio(audioUrl);
+            audio.playbackRate = playbackSpeed;
+            
+            return new Promise((resolve) => {
+                audio.onplay = () => { document.getElementById('progress-bar').style.width = '100%'; };
+                audio.onended = () => { URL.revokeObjectURL(audioUrl); resolve(); };
+                audio.onerror = () => { URL.revokeObjectURL(audioUrl); resolve(); };
+                audio.play();
+            });
+        }
+
+        // --- DEEP DIVE LOGIC (Vocab Only) ---
+
+        function checkVocabState() {
+            const loading = document.getElementById('vocab-loading');
+            const empty = document.getElementById('vocab-empty');
+            const content = document.getElementById('vocab-content');
+            
+            if (deepDiveCache[currentLevel]) {
+                loading.classList.add('hidden'); loading.classList.remove('flex');
+                empty.classList.add('hidden'); empty.classList.remove('flex');
+                content.classList.remove('hidden');
+                renderVocabView(deepDiveCache[currentLevel]);
+            } else {
+                loading.classList.add('hidden'); loading.classList.remove('flex');
+                content.classList.add('hidden');
+                empty.classList.remove('hidden'); empty.classList.add('flex');
+            }
+        }
+
+        function currentSentenceText() { return sentences[currentLevel]; }
+
+        async function generateDeepDive() {
+            const loading = document.getElementById('vocab-loading');
+            const empty = document.getElementById('vocab-empty');
+            
+            empty.classList.add('hidden'); empty.classList.remove('flex');
+            loading.classList.remove('hidden'); loading.classList.add('flex');
+
+            const sentence = currentSentenceText();
+            // Context aware prompting
+            const focus = currentTone === 'business' ? "formal, professional business terms" : "colloquialisms, phrasal verbs, and natural expressions";
+
+            const prompt = `
+            You are an expert English coach. The user is studying in '${currentTone}' mode.
+            Analyze this sentence: "${sentence}".
+            Focus on: ${focus}.
+
+            Return a valid JSON object with this exact structure:
+            {
+                "vocabulary": [
+                    { "term": "word/phrase", "definition_en": "short clear definition", "translation_context_es": "how it translates in this specific context (Spanish)" }
+                ]
+            }
+            Extract 2-3 terms. If words are simple, explain the grammar or tone nuance.
+            `;
+
+            try {
+                const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-09-2025:generateContent?key=${apiKey}`;
+                const response = await fetch(url, {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({
+                        contents: [{ parts: [{ text: prompt }] }],
+                        generationConfig: { responseMimeType: "application/json" }
+                    })
+                });
+
+                const data = await response.json();
+                const jsonText = data.candidates[0].content.parts[0].text;
+                const result = JSON.parse(jsonText);
+
+                deepDiveCache[currentLevel] = result;
+                loading.classList.add('hidden'); loading.classList.remove('flex');
+                document.getElementById('vocab-content').classList.remove('hidden');
+                renderVocabView(result);
+
+            } catch (error) {
+                console.error(error);
+                loading.classList.add('hidden'); loading.classList.remove('flex');
+                empty.classList.remove('hidden'); empty.classList.add('flex');
+                showToast("Analysis failed. Please try again.");
+            }
+        }
+
+        function renderVocabView(data) {
+            document.getElementById('vocab-target-sentence').textContent = currentSentenceText();
+            const list = document.getElementById('vocab-list');
+            list.innerHTML = '';
+            data.vocabulary.forEach(item => {
+                const card = document.createElement('div');
+                card.className = "bg-white p-4 rounded-lg border border-slate-200 shadow-sm hover:shadow-md transition-shadow group";
+                card.innerHTML = `
+                    <div class="flex justify-between items-start mb-2">
+                        <h5 class="text-lg font-bold text-indigo-700">${item.term}</h5>
+                        <button onclick="playSimpleAudio('${item.term}')" class="text-slate-300 hover:text-indigo-600 transition-colors w-8 h-8 flex items-center justify-center rounded-full hover:bg-indigo-50"><i class="fa-solid fa-volume-high"></i></button>
+                    </div>
+                    <p class="text-sm text-slate-600 mb-1 leading-snug"><span class="font-bold text-[10px] uppercase text-slate-400 bg-slate-100 px-1 rounded mr-1">DEF</span> ${item.definition_en}</p>
+                    <p class="text-sm text-slate-600 italic leading-snug"><span class="font-bold text-[10px] uppercase text-slate-400 bg-slate-100 px-1 rounded mr-1">ES</span> ${item.translation_context_es}</p>
+                `;
+                list.appendChild(card);
+            });
+        }
+
+        function showToast(msg) {
+            const t = document.getElementById('toast');
+            document.getElementById('toast-msg').textContent = msg;
+            t.classList.remove('opacity-0');
+            setTimeout(() => t.classList.add('opacity-0'), 2500);
+        }
+
+        // PCM to WAV Logic
+        function pcmToWav(pcmData, sampleRate) {
+            const numChannels = 1; const byteRate = sampleRate * numChannels * 2; const blockAlign = numChannels * 2;
+            const dataSize = pcmData.length; const buffer = new ArrayBuffer(44 + dataSize); const view = new DataView(buffer);
+            writeString(view, 0, 'RIFF'); view.setUint32(4, 36 + dataSize, true); writeString(view, 8, 'WAVE');
+            writeString(view, 12, 'fmt '); view.setUint32(16, 16, true); view.setUint16(20, 1, true); 
+            view.setUint16(22, numChannels, true); view.setUint32(24, sampleRate, true); view.setUint32(28, byteRate, true); 
+            view.setUint16(32, blockAlign, true); view.setUint16(34, 16, true); writeString(view, 36, 'data'); 
+            view.setUint32(40, dataSize, true); const pcmView = new Uint8Array(buffer, 44); pcmView.set(pcmData);
+            return buffer;
+        }
+        function writeString(view, offset, string) { for (let i = 0; i < string.length; i++) view.setUint8(offset + i, string.charCodeAt(i)); }
+
+    </script>
+</body>
+</html>
